@@ -1,0 +1,133 @@
+rules:
+  - id: py-shell-injection
+    languages: [python]
+    severity: ERROR
+    message: |
+      Shell command built from a variable
+      The command goes through a shell, so characters such as ; or $() in the value run further commands. Pass a list and leave shell off.
+    metadata: {severity: critical, category: security, cwe: CWE-78}
+    pattern-either:
+      - patterns:
+          - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+          - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+      - patterns: [{pattern: os.system($CMD)}, {pattern-not: 'os.system("...")'}]
+      - patterns: [{pattern: 'os.popen($CMD, ...)'}, {pattern-not: 'os.popen("...", ...)'}]
+  - id: py-sql-injection
+    languages: [python]
+    severity: ERROR
+    message: |
+      SQL built by inserting a value into the query text
+      The value becomes part of the SQL, so a crafted one changes the query. Pass it as a parameter instead.
+    metadata: {severity: critical, category: security, cwe: CWE-89}
+    pattern-either:
+      - pattern: $C.execute(f"...{$X}...", ...)
+      - pattern: $C.execute("..." % $X, ...)
+      - pattern: $C.execute("..." + $X, ...)
+      - pattern: $C.execute("...".format(...), ...)
+      - patterns:
+          - pattern: |
+              $Q = f"...{$X}..."
+              ...
+              $C.execute($Q, ...)
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: |
+      Dynamic code execution
+      Text that reaches this call runs as code. For data, use json.loads or ast.literal_eval.
+    metadata: {severity: high, category: security, cwe: CWE-95}
+    pattern-either:
+      - patterns: [{pattern: 'eval($X, ...)'}, {pattern-not: 'eval("...", ...)'}]
+      - patterns: [{pattern: 'exec($X, ...)'}, {pattern-not: 'exec("...", ...)'}]
+  - id: py-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: |
+      Loading this data can run code
+      pickle and the default YAML loader create arbitrary objects. Use json or yaml.safe_load for data you did not write.
+    metadata: {severity: high, category: security, cwe: CWE-502}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+          - pattern-not: yaml.load($X, yaml.SafeLoader)
+  - id: py-tls-verification-off
+    languages: [python]
+    severity: ERROR
+    message: |
+      TLS certificate checks are turned off
+      Anyone on the network path can read and change this traffic.
+    metadata: {severity: high, category: security, cwe: CWE-295}
+    pattern-either:
+      - pattern: requests.$F(..., verify=False, ...)
+      - pattern: httpx.$F(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+  - id: py-debug-server
+    languages: [python]
+    severity: WARNING
+    message: |
+      Debug mode is on
+      The Flask debugger lets visitors run code on the server when an error page appears.
+    metadata: {severity: high, category: security, cwe: CWE-489}
+    pattern: $APP.run(..., debug=True, ...)
+  - id: py-mutable-default
+    languages: [python]
+    severity: WARNING
+    message: |
+      Default value is shared between calls
+      Python creates the default once, so changes made in one call are still there in the next. Use None and create it inside.
+    metadata: {severity: medium, category: bug}
+    pattern-either:
+      - patterns:
+          - pattern: |
+              def $F(..., $A=[], ...):
+                  ...
+          - pattern-either:
+              - pattern: |
+                  def $F(..., $A=[], ...):
+                      ...
+                      $A.append(...)
+                      ...
+              - pattern: |
+                  def $F(..., $A=[], ...):
+                      ...
+                      $A.extend(...)
+                      ...
+      - pattern: |
+          def $F(..., $A={}, ...):
+              ...
+              $A[$K] = $V
+              ...
+  - id: py-swallowed-exception
+    languages: [python]
+    severity: WARNING
+    message: |
+      Every error is silently ignored
+      This also hides typos and KeyboardInterrupt. Catch the specific error, or log it.
+    metadata: {severity: low, category: error-handling}
+    pattern: |
+      try:
+          ...
+      except:
+          pass
+  - id: py-insecure-random
+    languages: [python]
+    severity: WARNING
+    message: |
+      The random module used for a secret
+      Its output can be predicted from earlier values. Use the secrets module.
+    metadata: {severity: high, category: security, cwe: CWE-338}
+    patterns:
+      - pattern: $N = <... random.$F(...) ...>
+      - metavariable-regex: {metavariable: $N, regex: (?i).*(token|secret|password|session|otp|nonce|salt|api_key)}
+  - id: py-tempfile-race
+    languages: [python]
+    severity: WARNING
+    message: |
+      Temporary file name can be taken by someone else
+      Another process can create the file between the name being chosen and used. Use NamedTemporaryFile or mkstemp.
+    metadata: {severity: medium, category: security, cwe: CWE-377}
+    pattern: tempfile.mktemp(...)

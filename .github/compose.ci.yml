@@ -1,0 +1,12 @@
+# Fits the stack on a small machine with 4 cores and 16 GB. The automatic checks use it:
+# docker compose -f docker-compose.yml -f .github/compose.ci.yml up -d --build
+services:
+  worker:
+    cpus: 2
+    mem_limit: 3g
+  analyzer:
+    cpus: 2
+    mem_limit: 3g
+  postgres:
+    command: ["postgres", "-c", "shared_buffers=512MB"]
+    mem_limit: 3g

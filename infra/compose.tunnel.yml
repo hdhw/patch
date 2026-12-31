@@ -1,0 +1,8 @@
+# Behind a tunnel or another proxy on the same server, which handles HTTPS. See "Behind a Cloudflare Tunnel" in docs/deployment.md.
+services:
+  caddy:
+    ports: !override ["127.0.0.1:${PATCH_PORT:-8480}:80"]
+    environment:
+      APP_URL: ":80"
+      # Cloudflare sets this header itself, so a visitor cannot forge it. The port above answers only on this server.
+      CLIENT_IP: "{http.request.header.CF-Connecting-IP}"

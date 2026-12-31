@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+allowBuilds:
+  esbuild: false
+  msgpackr-extract: false
+  redis-memory-server: false
+  sharp: false

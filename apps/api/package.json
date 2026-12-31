@@ -1,0 +1,29 @@
+{
+  "name": "@patch/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@patch/ai": "workspace:*",
+    "@patch/core": "workspace:*",
+    "@patch/db": "workspace:*",
+    "@patch/engine": "workspace:*",
+    "@patch/github": "workspace:*",
+    "bullmq": "^6.9.8",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "zod": "^4.6.7",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@patch/devstack": "workspace:*"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@patch/worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@patch/ai": "workspace:*",
+    "@patch/core": "workspace:*",
+    "@patch/db": "workspace:*",
+    "@patch/engine": "workspace:*",
+    "@patch/github": "workspace:*",
+    "bullmq": "^6.9.8",
+    "ioredis": "^6.2.0",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@patch/devstack": "workspace:*"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "patch",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:stack": "node tools/devstack/src/main.ts",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @patch/db generate",
+    "db:migrate": "node --env-file-if-exists=.env packages/db/src/migrate.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
+    "ioredis": "^6.2.0",
+    "redis-memory-server": "^0.18.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

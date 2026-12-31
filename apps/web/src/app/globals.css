@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+
+/* Dark is the default: people read Patch next to an editor and a terminal. */
+:root, [data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #09090b; --panel: #101013; --raised: #18181c; --line: #26262c; --line-strong: #3a3a43;
+  --ink: #ededf1; --muted: #a1a1ac; --faint: #858591;
+  --accent: #6e56cf; --accent-hover: #5f48bd; --accent-ink: #a594f5; --accent-wash: #1a1628;
+  --critical: #ff7b72; --high: #f0964a; --medium: #d9b13b; --low: #8fa3bf; --ok: #4fbf8b;
+  --add: #0f2a1e; --add-strong: #17452f; --del: #331617; --del-strong: #552326;
+  --chart-1: #7c66dc; --chart-2: #2f9e8f;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #fbfbfc; --panel: #ffffff; --raised: #f1f1f4; --line: #e3e3e8; --line-strong: #c4c4cd;
+  --ink: #18181b; --muted: #55555f; --faint: #696974;
+  --accent: #6246c8; --accent-hover: #5239b0; --accent-ink: #5b3fc4; --accent-wash: #f3f0fd;
+  --critical: #c42b2b; --high: #a84a00; --medium: #7d5c00; --low: #4a6285; --ok: #137049;
+  --add: #e2f6ea; --add-strong: #bfe9cf; --del: #fdeaea; --del-strong: #f8cccc;
+  --chart-1: #6e56cf; --chart-2: #008a75;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #fff; --color-transparent: transparent; --color-current: currentColor;
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-raised: var(--raised); --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink); --color-muted: var(--muted); --color-faint: var(--faint);
+  --color-accent: var(--accent); --color-accent-hover: var(--accent-hover); --color-accent-ink: var(--accent-ink); --color-accent-wash: var(--accent-wash);
+  --color-critical: var(--critical); --color-high: var(--high); --color-medium: var(--medium); --color-low: var(--low); --color-info: var(--faint); --color-ok: var(--ok);
+  --color-add: var(--add); --color-add-strong: var(--add-strong); --color-del: var(--del); --color-del-strong: var(--del-strong);
+  --font-sans: var(--font-ui), system-ui, sans-serif; --font-mono: var(--font-code), ui-monospace, monospace;
+  /* Controls are tighter than surfaces, and code has square corners. */
+  --radius-*: initial; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px; --radius-full: 9999px;
+  --text-xs: 0.75rem; --text-xs--line-height: 1.125rem;
+  --text-ui: 0.8125rem; --text-ui--line-height: 1.25rem;
+}
+
+@layer base {
+  /* A wide table or diff scrolls inside its own box instead of stretching the page. */
+  :where(.grid) > * { min-width: 0; }
+  * { border-color: var(--line); }
+  html { background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  body { font-family: var(--font-sans); font-size: 0.8125rem; line-height: 1.25rem; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  a, button, summary, select, label[for], [role='button'], [role='menuitem'], [role='switch'], [role='option'], input[type='checkbox'] { cursor: pointer; }
+  :disabled, [aria-disabled='true'] { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: 3px; }
+  ::selection { background: var(--accent); color: #fff; }
+  /* Touch screens get full-size targets. A mouse gets the dense layout. */
+  @media (pointer: coarse) { button, select, input:not([type='checkbox']), .tap { min-height: 44px; } button { min-width: 44px; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+}
+
+/* Shiki writes both colors on every token, and the theme picks one. */
+.shiki-token { color: var(--shiki-dark); }
+[data-theme='light'] .shiki-token { color: var(--shiki-light); }
+
+@utility prose-patch {
+  font-size: 0.875rem; line-height: 1.6;
+  & > * + * { margin-top: 0.85em; }
+  & h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+  & h2 { font-size: 1.2rem; line-height: 1.35; font-weight: 600; margin-top: 2em; letter-spacing: -0.01em; }
+  & h3 { font-size: 0.95rem; font-weight: 600; margin-top: 1.6em; }
+  & a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+  & ul { list-style: disc; padding-left: 1.25rem; } & ol { list-style: decimal; padding-left: 1.4rem; } & li + li { margin-top: 0.3em; } & li::marker { color: var(--faint); }
+  & code { font-family: var(--font-mono); font-size: 0.86em; background: var(--raised); padding: 0.12em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+  & pre code { background: none; padding: 0; overflow-wrap: normal; font-size: inherit; }
+  & table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; } & th { text-align: left; font-weight: 600; } & th, & td { padding: 0.45rem 0.9rem 0.45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  & blockquote { border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.9rem; color: var(--muted); }
+}
+
+@keyframes land { from { opacity: 0; transform: translateY(-4px); } }
+@utility animate-land { animation: land 180ms ease-out; }
+@keyframes shimmer { 50% { opacity: 0.45; } }
+@utility animate-wait { animation: shimmer 1.6s ease-in-out infinite; }

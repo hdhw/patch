@@ -1,0 +1,124 @@
+rules:
+  - id: go-sql-injection
+    languages: [go]
+    severity: ERROR
+    message: |
+      SQL built by inserting a value into the query text
+      The value becomes part of the SQL, so a crafted one changes the query. Pass it as a parameter instead.
+    metadata: {severity: critical, category: security, cwe: CWE-89}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$F(..., fmt.Sprintf(...), ...)
+          - pattern: $DB.$F(..., "..." + $X, ...)
+          - pattern: $DB.$F(..., "..." + $X + "...", ...)
+      - metavariable-regex: {metavariable: $F, regex: ^(Query|QueryRow|Exec|QueryContext|QueryRowContext|ExecContext)$}
+  - id: go-shell-injection
+    languages: [go]
+    severity: ERROR
+    message: |
+      Shell command built from a variable
+      The value is read by a shell, so characters such as ; or $() run further commands. Call the program directly with separate arguments.
+    metadata: {severity: critical, category: security, cwe: CWE-78}
+    patterns:
+      - pattern: exec.Command($SH, "-c", $X, ...)
+      - pattern-not: exec.Command($SH, "-c", "...", ...)
+  - id: go-tls-verification-off
+    languages: [go]
+    severity: ERROR
+    message: |
+      TLS certificate checks are turned off
+      Anyone on the network path can read and change this traffic.
+    metadata: {severity: high, category: security, cwe: CWE-295}
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+  - id: go-defer-in-loop
+    languages: [go]
+    severity: WARNING
+    message: |
+      defer inside a loop runs only when the function returns
+      Every iteration keeps its file or connection open until then. Close it at the end of the iteration, or move the body into a function.
+    metadata: {severity: medium, category: performance}
+    patterns:
+      - pattern: defer $X.Close()
+      - pattern-inside: "for ... { ... }"
+      - pattern-not-inside: "func() { ... }()"
+  - id: java-sql-injection
+    languages: [java]
+    severity: ERROR
+    message: |
+      SQL built by inserting a value into the query text
+      The value becomes part of the SQL, so a crafted one changes the query. Use a PreparedStatement with parameters.
+    metadata: {severity: critical, category: security, cwe: CWE-89}
+    patterns:
+      - pattern-either: [{pattern: '$S.$F("..." + $X)'}, {pattern: '$S.$F("..." + $X + "...")'}, {pattern: '$S.$F(String.format("...", ...))'}]
+      - metavariable-regex: {metavariable: $F, regex: ^(executeQuery|executeUpdate|execute|createQuery|createNativeQuery)$}
+  - id: java-command-injection
+    languages: [java]
+    severity: ERROR
+    message: |
+      Command built from a variable
+      Spaces and options inside the value change what runs. Use ProcessBuilder with separate arguments.
+    metadata: {severity: high, category: security, cwe: CWE-78}
+    pattern-either: [{pattern: 'Runtime.getRuntime().exec("..." + $X, ...)'}]
+  - id: java-unsafe-deserialization
+    languages: [java]
+    severity: WARNING
+    message: |
+      Java deserialization of unknown data
+      readObject creates whatever classes the data names, which can run code. Use JSON, or set an ObjectInputFilter.
+    metadata: {severity: high, category: security, cwe: CWE-502}
+    pattern: (ObjectInputStream $S).readObject()
+  - id: ruby-sql-injection
+    languages: [ruby]
+    severity: ERROR
+    message: |
+      SQL built by inserting a value into the query text
+      The value becomes part of the SQL, so a crafted one changes the query. Use a placeholder or a hash condition.
+    metadata: {severity: critical, category: security, cwe: CWE-89}
+    pattern-either: [{pattern: '$M.where("...#{$X}...")'}, {pattern: '$M.find_by_sql("...#{$X}...")'}, {pattern: '$M.execute("...#{$X}...")'}]
+  - id: ruby-shell-injection
+    languages: [ruby]
+    severity: ERROR
+    message: |
+      Shell command built from a variable
+      The value is read by a shell, so characters such as ; or $() run further commands. Pass the arguments separately.
+    metadata: {severity: critical, category: security, cwe: CWE-78}
+    pattern-either: [{pattern: 'system("...#{$X}...")'}, {pattern: 'exec("...#{$X}...")'}]
+  - id: php-injection
+    languages: [php]
+    severity: ERROR
+    message: |
+      Request value reaches a dangerous call
+      The caller decides what this command, query or object is. Validate the value, and use parameters for SQL.
+    metadata: {severity: critical, category: security, cwe: CWE-74}
+    mode: taint
+    pattern-sources: [{pattern: $_GET}, {pattern: $_POST}, {pattern: $_REQUEST}, {pattern: $_COOKIE}]
+    pattern-sinks: [{pattern: shell_exec(...)}, {pattern: system(...)}, {pattern: exec(...)}, {pattern: eval(...)}, {pattern: unserialize(...)}, {pattern: '$DB->query(...)'}, {pattern: mysqli_query(...)}]
+    pattern-sanitizers: [{pattern: escapeshellarg(...)}, {pattern: intval(...)}, {pattern: (int) $X}]
+  - id: php-xss
+    languages: [php]
+    severity: ERROR
+    message: |
+      Request value printed as HTML
+      Markup in the value runs as script in the page. Wrap it in htmlspecialchars.
+    metadata: {severity: high, category: security, cwe: CWE-79}
+    pattern-either: [{pattern: 'echo $_GET[$X];'}, {pattern: 'echo $_POST[$X];'}, {pattern: 'echo $_REQUEST[$X];'}]
+  - id: csharp-sql-injection
+    languages: [csharp]
+    severity: ERROR
+    message: |
+      SQL built by inserting a value into the query text
+      The value becomes part of the SQL, so a crafted one changes the query. Add it with Parameters.
+    metadata: {severity: critical, category: security, cwe: CWE-89}
+    pattern-either: [{pattern: 'new SqlCommand("..." + $X, ...)'}, {pattern: 'new SqlCommand("..." + $X + "...", ...)'}, {pattern: 'new SqlCommand($"...{$X}...", ...)'}]
+  - id: c-unbounded-copy
+    languages: [c, cpp]
+    severity: ERROR
+    message: |
+      Copy without a length limit
+      Input longer than the destination overwrites memory. Use a function that takes the size.
+    metadata: {severity: high, category: security, cwe: CWE-120}
+    pattern-either:
+      - pattern: gets(...)
+      - patterns: [{pattern: 'strcpy($D, $S)'}, {pattern-not: 'strcpy($D, "...")'}]
+      - patterns: [{pattern: 'strcat($D, $S)'}, {pattern-not: 'strcat($D, "...")'}]
+      - pattern: sprintf($D, "=~/%s/", ...)

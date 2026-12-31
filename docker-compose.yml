@@ -1,0 +1,165 @@
+# Sized for one server with 12 cores and 48 GB of memory. The memory limits add up to 39 GB.
+name: patch
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+x-backend: &backend
+  <<: *common
+  image: patch-backend
+  build:
+    context: .
+    dockerfile: infra/Dockerfile
+    target: backend
+  env_file: .env
+  environment: &backend-env
+    NODE_ENV: production
+    DATABASE_URL: postgres://patch:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/patch
+    REDIS_URL: redis://redis:6379
+    ANALYZER_URL: http://analyzer:8080
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+
+services:
+  caddy:
+    <<: *common
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APP_URL: ${APP_URL:?set it in .env}
+      CLIENT_IP: "{remote_host}"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on: [web, api]
+    mem_limit: 512m
+
+  web:
+    <<: *common
+    image: patch-web
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: web
+      args:
+        APP_URL: ${APP_URL}
+    environment:
+      APP_URL: ${APP_URL}
+      API_INTERNAL_URL: http://api:4000
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp, "/app/apps/web/.next/cache:mode=1777"]
+    cap_drop: [ALL]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/docs').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+  migrate:
+    <<: *backend
+    command: ["node", "packages/db/src/migrate.ts"]
+    restart: "no"
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    networks: [edge, data]
+    depends_on: &backend-deps
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    stop_grace_period: 30s
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: ["node", "apps/worker/src/main.ts"]
+    networks: [egress, data, analysis]
+    depends_on: *backend-deps
+    # Running reviews get 90 seconds to finish. Interrupted ones are picked up again after the restart.
+    stop_grace_period: 2m
+    cpus: 6
+    mem_limit: 10g
+
+  # Parses code from pull requests, so it has no way out: no internet, no database, no secrets, no writable disk.
+  analyzer:
+    <<: *common
+    image: patch-analyzer
+    build: services/analyzer
+    environment:
+      ANALYZER_TOKEN: ${ANALYZER_TOKEN:?set it in .env}
+    networks: [analysis]
+    read_only: true
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    cap_drop: [ALL]
+    init: true
+    pids_limit: 256
+    cpus: 4
+    mem_limit: 8g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+
+  postgres:
+    <<: *common
+    image: pgvector/pgvector:pg17
+    command: ["postgres", "-c", "shared_buffers=4GB", "-c", "effective_cache_size=12GB", "-c", "maintenance_work_mem=1GB", "-c", "work_mem=32MB", "-c", "random_page_cost=1.1", "-c", "max_wal_size=4GB"]
+    environment:
+      POSTGRES_USER: patch
+      POSTGRES_DB: patch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    networks: [data]
+    shm_size: 1g
+    stop_grace_period: 1m
+    mem_limit: 14g
+    healthcheck:
+      # Over TCP, because the temporary server of the first start listens only on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "patch", "-d", "patch"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    # The job queue needs "noeviction": it must never lose a key to make room.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "1gb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis-data:/data]
+    networks: [data]
+    mem_limit: 2560m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  edge:
+  egress:
+  data: { internal: true }
+  analysis: { internal: true }
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:

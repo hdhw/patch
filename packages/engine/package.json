@@ -1,0 +1,26 @@
+{
+  "name": "@patch/engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@patch/ai": "workspace:*",
+    "@patch/core": "workspace:*",
+    "@patch/db": "workspace:*",
+    "@patch/github": "workspace:*",
+    "bullmq": "^6.9.8",
+    "ioredis": "^6.2.0",
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "0.25.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@patch/devstack": "workspace:*"
+  }
+}

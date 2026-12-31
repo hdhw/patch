@@ -1,0 +1,22 @@
+# APP_URL is the public address, for example https://patch.example.com. Caddy gets the certificate for it.
+# No access log: request addresses include the one-time codes of GitHub sign-in.
+{$APP_URL} {
+	header Strict-Transport-Security "max-age=31536000"
+
+	@api path /api/* /webhooks/*
+	handle @api {
+		request_body {
+			max_size 26MB
+		}
+		# Chat answers are streamed, so nothing is held back.
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {$CLIENT_IP}
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}

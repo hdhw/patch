@@ -1,0 +1,140 @@
+rules:
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      Dynamic code execution with eval
+      Text that reaches this call runs as code. If any part of it can come from a user, they control the process.
+    metadata: {severity: high, category: security, cwe: CWE-95}
+    pattern-either:
+      - patterns: [{pattern: eval($X)}, {pattern-not: 'eval("...")'}]
+      - patterns: [{pattern: 'new Function(..., $X)'}, {pattern-not: 'new Function(..., "...")'}]
+  - id: js-shell-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      Shell command built from a variable
+      The command goes through a shell, so characters such as ; or $() in the value run further commands. Use execFile or spawn with an argument list.
+    metadata: {severity: critical, category: security, cwe: CWE-78}
+    patterns:
+      - pattern-either:
+          - pattern: exec(`...${$X}...`, ...)
+          - pattern: execSync(`...${$X}...`, ...)
+          - pattern: $CP.exec(`...${$X}...`, ...)
+          - pattern: $CP.execSync(`...${$X}...`, ...)
+          - pattern: exec("..." + $X, ...)
+          - pattern: execSync("..." + $X, ...)
+          - pattern: $CP.exec("..." + $X, ...)
+          - pattern: $CP.execSync("..." + $X, ...)
+      - pattern-not: $RE.exec("..." + "...", ...)
+  - id: js-sql-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      SQL built by inserting a value into the query text
+      The value becomes part of the SQL, so a crafted one changes the query. Pass it as a parameter instead.
+    metadata: {severity: critical, category: security, cwe: CWE-89}
+    patterns:
+      - pattern-either:
+          - pattern: $F($Q, ...)
+          - pattern: $DB.$F($Q, ...)
+      - metavariable-regex: {metavariable: $F, regex: ^(query|execute|raw|unsafe|queryRawUnsafe|\$queryRawUnsafe|\$executeRawUnsafe)$}
+      - metavariable-pattern:
+          metavariable: $Q
+          patterns:
+            - pattern-either:
+                - pattern: "`...${$X}...`"
+                - pattern: '"..." + $X'
+                - pattern: '"..." + $X + "..."'
+            - pattern-regex: (?i)^.\s*(select|insert|update|delete|with|drop|alter|create)\b
+  - id: js-path-traversal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      File path taken from the request
+      A value such as ../../etc/passwd leaves the intended folder. Resolve the path and check that it still starts with that folder.
+    metadata: {severity: high, category: security, cwe: CWE-22}
+    mode: taint
+    pattern-sources: [{pattern: $REQ.query}, {pattern: $REQ.params}, {pattern: $REQ.body}]
+    pattern-sinks:
+      - patterns:
+          - pattern-either: [{pattern: '$FS.$F($P, ...)'}, {pattern: '$F($P, ...)'}, {pattern: '$RES.sendFile($P, ...)'}]
+          - focus-metavariable: $P
+          - metavariable-regex: {metavariable: $F, regex: ^(readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink|unlinkSync|sendFile)$}
+    pattern-sanitizers: [{pattern: '$PATH.basename(...)'}, {pattern: basename(...)}]
+  - id: js-open-redirect
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      Redirect target taken from the request
+      A link to this site can send people to any other site, which helps phishing. Allow only known paths.
+    metadata: {severity: medium, category: security, cwe: CWE-601}
+    pattern-either:
+      - pattern: $RES.redirect($REQ.query.$X)
+      - pattern: $RES.redirect($REQ.query[$X])
+      - pattern: $RES.redirect($CODE, $REQ.query.$X)
+      - pattern: $RES.redirect($REQ.body.$X)
+  - id: js-ssrf
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      Server fetches a URL chosen by the caller
+      The caller can point it at internal services or cloud metadata. Check the host against an allow list.
+    metadata: {severity: high, category: security, cwe: CWE-918}
+    mode: taint
+    pattern-sources: [{pattern: $REQ.query}, {pattern: $REQ.body}]
+    pattern-sinks:
+      - patterns:
+          - pattern-either: [{pattern: 'fetch($U, ...)'}, {pattern: 'axios.$M($U, ...)'}, {pattern: 'got($U, ...)'}]
+          - focus-metavariable: $U
+  - id: js-tls-verification-off
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      TLS certificate checks are turned off
+      Anyone on the network path can read and change this traffic.
+    metadata: {severity: high, category: security, cwe: CWE-295}
+    pattern-either:
+      - pattern: "({rejectUnauthorized: false})"
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+  - id: js-inner-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      Unescaped value written as HTML
+      If the value contains markup from a user, it runs as script in the page. Use textContent, or sanitize it first.
+    metadata: {severity: medium, category: security, cwe: CWE-79}
+    patterns:
+      - pattern-either: [{pattern: $E.innerHTML = $X}, {pattern: $E.outerHTML = $X}, {pattern: 'document.write($X)'}]
+      - pattern-not: $E.innerHTML = "..."
+      - pattern-not: $E.outerHTML = "..."
+      - pattern-not: document.write("...")
+      - pattern-not: $E.innerHTML = $S.sanitize(...)
+  - id: js-insecure-random
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      Math.random used for a secret
+      Its output can be predicted from earlier values. Use crypto.randomBytes or crypto.randomUUID.
+    metadata: {severity: high, category: security, cwe: CWE-338}
+    patterns:
+      - pattern-either: [{pattern: '$N = <... Math.random() ...>'}, {pattern: 'const $N = <... Math.random() ...>'}, {pattern: 'let $N = <... Math.random() ...>'}]
+      - metavariable-regex: {metavariable: $N, regex: (?i).*(token|secret|password|session|otp|nonce|salt|apikey)}
+  - id: js-async-foreach
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      forEach does not wait for async callbacks
+      The loop returns before any callback finishes, and a rejection inside one is unhandled. Use for...of with await, or Promise.all with map.
+    metadata: {severity: medium, category: concurrency}
+    pattern-either:
+      - pattern: "$A.forEach(async (...) => { ... await $X; ... })"
+      - pattern: "$A.forEach(async (...) => await $X)"
+  - id: js-jwt-unverified
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      Token accepted without a signature
+      The "none" algorithm lets anyone write their own token.
+    metadata: {severity: critical, category: security, cwe: CWE-347}
+    pattern: 'jwt.verify($T, $K, {..., algorithms: [..., "none", ...], ...}, ...)'
