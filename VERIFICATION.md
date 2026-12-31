@@ -1,6 +1,6 @@
 # Verification
 
-Checked on 2026-12-31 on Windows 11 with Node.js 26.12.1 and pnpm 12.31.0. GitHub and the AI model were the local simulators in every check below.
+Checked on 2026-12-31 on Windows 11 with Node.js 26.12.1 and pnpm 12.31.0. The same checks run on Ubuntu 24.04 in [GitHub Actions](https://github.com/hdhw/patch/actions/workflows/ci.yml), which also builds and starts the Docker deployment. GitHub and the AI model were the local simulators or placeholders in every check below.
 
 ## Setup
 
@@ -30,8 +30,11 @@ Checked on 2026-12-31 on Windows 11 with Node.js 26.12.1 and pnpm 12.31.0. GitHu
 | Compose file | Checked against the official Compose schema | Valid | No errors | PASS |
 | Image builds, without Docker | The install, build and start commands of `infra/Dockerfile`, in clean folders | Production installs work and the servers start | API, worker and migration load all modules and stop at the missing configuration. The site serves pages | PASS |
 | Backup and restore scripts | Run with a stand-in for `docker` | A failed dump leaves no file, a broken dump changes nothing | As expected | PASS |
-| Docker images and Compose stack | `docker compose up -d --build` | Everything is healthy | Docker is not installed here | NOT RUN |
-| Backup and restore on PostgreSQL | `infra/backup.sh`, `infra/restore.sh` | Data survives | Needs Docker | NOT RUN |
+| Docker images and Compose stack | The "Docker deployment" check on GitHub | All services get healthy, pages answer through Caddy | As expected | PASS |
+| Webhook signatures in the deployment | `.github/smoke.sh` | Signed accepted, forged refused | 202 and 401 | PASS |
+| Analyzer isolation | `.github/smoke.sh` | The worker gets a finding from it, and it cannot reach the internet | As expected | PASS |
+| Behind a tunnel | `infra/compose.tunnel.yml` in the same check | Answers on 127.0.0.1:8480 | As expected | PASS |
+| Backup and restore on PostgreSQL | `.github/smoke.sh` | A deleted table is back after the restore | As expected | PASS |
 | Real GitHub App | Sign in, install, review | Works as in the simulator | No credentials | NOT RUN |
 | Real AI providers | Review with each provider | Useful findings | No credentials. The adapters were tested against local mock servers | NOT RUN |
 | Real Stripe | Buy, change and cancel a plan | The plan follows | No credentials | NOT RUN |
@@ -47,7 +50,7 @@ Review times in the screenshots come from a simulated model and say nothing abou
 
 ## Limitations
 
-- **Not a production sign-off.** The database tests ran on PGlite (PostgreSQL compiled to WebAssembly), not on a PostgreSQL server. Do a trial deployment, and restore one backup, before you invite anyone.
+- **Not a production sign-off.** The tests use PGlite (PostgreSQL compiled to WebAssembly). The Docker check runs the migrations, the start and a restore on a PostgreSQL server, but no review. Do a trial deployment before you invite anyone.
 - **The quality of findings is unknown.** The simulator recognizes a few planted bugs. How many real bugs a real model finds has not been measured, and the site makes no claim about it.
 - **Reviews at once** (6 per worker) and the memory limits are calculated for the server, not load tested.
 - **Payments** are off until Stripe is configured. The prices in `packages/core/src/plans.ts` are placeholders.
