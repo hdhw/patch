@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml:compose.ports.yml
     steps:
       - uses: actions/checkout@v7
       - name: Write a throwaway .env
@@ -80,6 +80,14 @@ jobs:
             echo "GITHUB_PRIVATE_KEY=$(openssl genrsa 2048 2>/dev/null | base64 -w0)"
             echo "GITHUB_WEBHOOK_SECRET=$(openssl rand -hex 32)"
           } > .env
+      # Some GitHub machines run a proxy on 127.0.0.2:443, so port 443 is not free on every address.
+      - name: Publish the ports on 127.0.0.1 only
+        run: |
+          cat > compose.ports.yml <<'YML'
+          services:
+            caddy:
+              ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443", "127.0.0.1:443:443/udp"]
+          YML
       - run: docker compose build
       - name: Start everything
         run: |
